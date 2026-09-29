@@ -34,7 +34,10 @@ export async function changeListOrder(
     afterListId?: number,
     beforeListId?: number,
 ) {
+    if (!(await repo.findListInBoard(boardId, listId))) throw new AppError(404, "List not found");
+
     const neighbour = async (id: number) => {
+        if (id === listId) throw new AppError(400, "A list can't be its own neighbour");
         const list = await repo.findListInBoard(boardId, id);
         if (!list) throw new AppError(400, "Adjacent list is not on this board");
         return list;
@@ -45,9 +48,13 @@ export async function changeListOrder(
         const [afterList, beforeList] = await Promise.all([neighbour(afterListId), neighbour(beforeListId)]);
         newOrder = (afterList.order + beforeList.order) / 2;
     } else if (afterListId) {
-        newOrder = (await neighbour(afterListId)).order + 1;
+        const after = await neighbour(afterListId);
+        const next = await repo.findNextList(boardId, after.order, listId);
+        newOrder = next ? (after.order + next.order) / 2 : after.order + 1;
     } else if (beforeListId) {
-        newOrder = (await neighbour(beforeListId)).order / 2;
+        const before = await neighbour(beforeListId);
+        const prev = await repo.findPrevList(boardId, before.order, listId);
+        newOrder = prev ? (prev.order + before.order) / 2 : before.order / 2;
     } else {
         throw new AppError(400, "Provide afterListId or beforeListId");
     }

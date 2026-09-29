@@ -46,4 +46,23 @@ describe("lists: roles and ordering", () => {
         const titles = (await prisma.list.findMany({ where: { boardId: board.id }, orderBy: { order: "asc" } })).map((l) => l.title);
         expect(titles).toEqual(["Done", "Todo"]);
     });
+
+    it("after a single neighbour lands between it and the next list, not on top of it", async () => {
+        const { board, list: a, admin } = await createBoardFixture();
+        const b = (await as(admin).post(`/api/boards/${board.id}/lists`, { title: "B" }).expect(201)).body.list;
+        const c = (await as(admin).post(`/api/boards/${board.id}/lists`, { title: "C" }).expect(201)).body.list;
+
+        const moved = (await as(admin).patch(`/api/boards/${board.id}/lists/${c.id}/order`, { afterListId: a.id }).expect(200)).body.list;
+        expect(moved.order).toBeGreaterThan(a.order);
+        expect(moved.order).toBeLessThan(b.order);
+
+        const back = (await as(admin).patch(`/api/boards/${board.id}/lists/${c.id}/order`, { beforeListId: b.id }).expect(200)).body.list;
+        expect(back.order).toBeGreaterThan(a.order);
+        expect(back.order).toBeLessThan(b.order);
+    });
+
+    it("a list can't be its own neighbour", async () => {
+        const { board, list, admin } = await createBoardFixture();
+        await as(admin).patch(`/api/boards/${board.id}/lists/${list.id}/order`, { afterListId: list.id }).expect(400);
+    });
 });

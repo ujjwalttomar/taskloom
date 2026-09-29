@@ -10,6 +10,12 @@ export const findAllLists = (boardId: number) =>
 export const findListInBoard = (boardId: number, listId: number) =>
     prisma.list.findFirst({ where: { id: listId, boardId } });
 
+export const findNextList = (boardId: number, order: number, excludeListId: number) =>
+    prisma.list.findFirst({ where: { boardId, order: { gt: order }, id: { not: excludeListId } }, orderBy: { order: "asc" } });
+
+export const findPrevList = (boardId: number, order: number, excludeListId: number) =>
+    prisma.list.findFirst({ where: { boardId, order: { lt: order }, id: { not: excludeListId } }, orderBy: { order: "desc" } });
+
 export const findLastListInBoard = (boardId: number) =>
     prisma.list.findFirst({ where: { boardId }, orderBy: { order: "desc" } });
 
