@@ -29,7 +29,11 @@ export const updateWorkspace = (workspaceId: number, data: { name?: string; desc
     prisma.workspace.update({ where: { id: workspaceId }, data });
 
 export const deleteWorkspace = (workspaceId: number) =>
-    prisma.workspace.delete({ where: { id: workspaceId } });
+    prisma.$transaction(async (tx) => {
+        const boards = await tx.board.findMany({ where: { workspaceId }, select: { id: true } });
+        await tx.workspace.delete({ where: { id: workspaceId } });
+        return boards.map((b) => b.id);
+    });
 
 export const findWorkspaceMember = (workspaceId: number, memberId: number) =>
     prisma.workspaceMember.findUnique({

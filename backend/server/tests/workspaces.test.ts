@@ -21,6 +21,19 @@ describe("workspaces: roles", () => {
         await as(employee).delete(`/api/workspaces/${workspace.id}`).expect(403);
     });
 
+    it("deleting a workspace tells everyone viewing its boards", async () => {
+        const { workspace, board, admin } = await createBoardFixture();
+        const second = (await as(admin).post(`/api/workspaces/${workspace.id}/boards`, { title: "Second" }).expect(201)).body.board;
+        vi.mocked(publishBoardEvent).mockClear();
+
+        await as(admin).delete(`/api/workspaces/${workspace.id}`).expect(200);
+
+        expect(await prisma.board.count({ where: { workspaceId: workspace.id } })).toBe(0);
+        for (const id of [board.id, second.id]) {
+            expect(publishBoardEvent).toHaveBeenCalledWith(id, 0, { type: "board_deleted", boardId: id });
+        }
+    });
+
     it("a blank name is rejected on create and on edit", async () => {
         const { workspace, admin } = await createBoardFixture();
         await as(admin).post("/api/workspaces", { name: "   " }).expect(400);

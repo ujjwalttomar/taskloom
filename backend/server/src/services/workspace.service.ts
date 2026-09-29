@@ -21,7 +21,10 @@ export async function editWorkspace(workspaceId: number, data: { name?: string; 
 }
 
 export async function deleteWorkspace(workspaceId: number) {
-    return repo.deleteWorkspace(workspaceId);
+    const boardIds = await repo.deleteWorkspace(workspaceId);
+    for (const boardId of boardIds) {
+        publishBoardEvent(boardId, 0, { type: "board_deleted", boardId });
+    }
 }
 
 async function assertNotLastAdmin(workspaceId: number, target: { role: string }, message: string) {
