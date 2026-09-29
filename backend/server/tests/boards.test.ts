@@ -16,6 +16,21 @@ describe("boards: access", () => {
         await as(admin).patch(`/api/boards/${board.id}`, { title: "Renamed" }).expect(200);
     });
 
+    it("removing a member also removes their card assignments on that board", async () => {
+        const { board, admin, employee, cards } = await createBoardFixture();
+        await as(employee).post(`/api/cards/${cards[0]!.id}/assign`, { userId: employee.id }).expect(201);
+        await as(admin).delete(`/api/boards/${board.id}/members/${employee.id}`).expect(200);
+
+        await as(employee).get(`/api/boards/${board.id}`).expect(403);
+        const card = (await as(admin).get(`/api/cards/${cards[0]!.id}`).expect(200)).body.card;
+        expect(card.assignedTo).toEqual([]);
+    });
+
+    it("removing someone who isn't on the board is a 404", async () => {
+        const { board, admin, outsider } = await createBoardFixture();
+        await as(admin).delete(`/api/boards/${board.id}/members/${outsider.id}`).expect(404);
+    });
+
     it("only workspace members can be added to a board", async () => {
         const { board, admin, outsider } = await createBoardFixture();
         await as(admin).post(`/api/boards/${board.id}/members`, { email: outsider.email }).expect(403);

@@ -33,6 +33,15 @@ const collisionDetection: CollisionDetection = (args) => {
     return rectIntersection(args);
 };
 
+function withoutAssignee(lists: ListType[], userId: number): ListType[] {
+    return lists.map((l) => ({
+        ...l,
+        cards: l.cards.map((c) => c.assignedTo?.some((a) => a.userId === userId)
+            ? { ...c, assignedTo: c.assignedTo.filter((a) => a.userId !== userId) }
+            : c),
+    }));
+}
+
 export function BoardPage() {
     const { boardId: boardIdParam } = useParams<{ boardId: string }>();
     const boardId = parseInt(boardIdParam ?? "0");
@@ -199,6 +208,7 @@ export function BoardPage() {
                     break;
                 }
                 setBoard((prev) => prev ? { ...prev, members: prev.members.filter((m) => m.memberId !== event.memberId) } : prev);
+                setLists((prev) => withoutAssignee(prev, event.memberId));
                 break;
             case "join_denied":
                 navigate("/dashboard");
@@ -407,6 +417,7 @@ export function BoardPage() {
                 ? { ...prev, members: (prev.members ?? []).filter((m) => m.memberId !== memberId) }
                 : prev
             );
+            setLists((prev) => withoutAssignee(prev, memberId));
         } catch (e: any) {
             alert(e.message || "Failed to remove member");
         } finally {

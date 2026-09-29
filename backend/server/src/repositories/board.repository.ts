@@ -62,9 +62,10 @@ export const updateBoardMemberRole = (boardId: number, memberId: number, role: "
     });
 
 export const deleteBoardMember = (boardId: number, memberId: number) =>
-    prisma.boardMember.delete({
-        where: { boardId_memberId: { boardId, memberId } },
-    });
+    prisma.$transaction([
+        prisma.assignedCard.deleteMany({ where: { userId: memberId, card: { list: { boardId } } } }),
+        prisma.boardMember.delete({ where: { boardId_memberId: { boardId, memberId } } }),
+    ]);
 
 export const countBoardAdmins = (boardId: number) =>
     prisma.boardMember.count({ where: { boardId, role: "ADMIN" } });
