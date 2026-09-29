@@ -8,18 +8,9 @@ const MAX_DELAY_MS = 30_000;
 export type WsStatus = "connecting" | "live" | "reconnecting";
 
 interface Options {
-    /** Called after every successful RE-connect, so the page can refetch what it missed. */
     onReconnect?: () => void;
 }
 
-/**
- * One WebSocket per board page.
- * - Authenticates with a short-lived ticket from the REST API (the auth cookie is host-only
- *   and never reaches the WS server's host in production).
- * - Keeps retrying with backoff capped at 30s instead of giving up (a sleeping Render
- *   instance takes longer than the old 5-try budget to wake up).
- * - Reconnects immediately when the tab becomes visible again or the network comes back.
- */
 export function useWebSocket(boardId: number | null, onEvent: (event: WsEvent) => void, options: Options = {}) {
     const [status, setStatus] = useState<WsStatus>("connecting");
     const wsRef = useRef<WebSocket | null>(null);
@@ -27,7 +18,6 @@ export function useWebSocket(boardId: number | null, onEvent: (event: WsEvent) =
     const onEventRef = useRef(onEvent);
     const onReconnectRef = useRef(options.onReconnect);
 
-    // Keep the latest callbacks without reconnecting when they change
     useEffect(() => {
         onEventRef.current = onEvent;
         onReconnectRef.current = options.onReconnect;
@@ -56,7 +46,6 @@ export function useWebSocket(boardId: number | null, onEvent: (event: WsEvent) =
 
             let ticket: string;
             try {
-                // Also refreshes an expired access token on the way (api client handles 401 → refresh)
                 ticket = (await api.auth.wsTicket()).ticket;
             } catch {
                 connecting = false;
@@ -75,21 +64,19 @@ export function useWebSocket(boardId: number | null, onEvent: (event: WsEvent) =
                 if (boardIdRef.current !== null) {
                     ws.send(JSON.stringify({ type: "join", boardId: boardIdRef.current }));
                 }
-                if (hasConnectedBefore) onReconnectRef.current?.(); // resync events missed while offline
+                if (hasConnectedBefore) onReconnectRef.current?.();
                 hasConnectedBefore = true;
             };
             ws.onmessage = (event) => {
                 try {
                     onEventRef.current(JSON.parse(event.data) as WsEvent);
                 } catch {
-                    // ignore malformed messages
                 }
             };
             ws.onclose = () => scheduleReconnect();
             ws.onerror = () => ws.close();
         }
 
-        // Back on the tab / back online → try right away instead of waiting out the backoff
         const reconnectNow = () => {
             if (document.visibilityState !== "visible") return;
             retry = 0;
@@ -105,14 +92,13 @@ export function useWebSocket(boardId: number | null, onEvent: (event: WsEvent) =
             document.removeEventListener("visibilitychange", reconnectNow);
             window.removeEventListener("online", reconnectNow);
             if (wsRef.current) {
-                wsRef.current.onclose = null; // intentional close: don't reconnect
+                wsRef.current.onclose = null;
                 wsRef.current.close();
                 wsRef.current = null;
             }
         };
     }, []);
 
-    // Join/leave a room when the board changes
     useEffect(() => {
         boardIdRef.current = boardId;
         const ws = wsRef.current;

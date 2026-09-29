@@ -17,7 +17,7 @@ describe("comments", () => {
         await as(employee).patch(`/api/comments/${c.id}`, { text: "edited" }).expect(200);
     });
 
-    it("the creator or a board admin can delete; another employee can't (M4: admin moderation)", async () => {
+    it("the creator or a board admin can delete; another employee can't (admin moderation)", async () => {
         const { admin, employee, cards: [a] } = await createBoardFixture();
         const byAdmin = (await as(admin).post(`/api/cards/${a!.id}/comments`, { text: "admin's" }).expect(201)).body.comment;
         const byEmployee = (await as(employee).post(`/api/cards/${a!.id}/comments`, { text: "employee's" }).expect(201)).body.comment;
@@ -27,7 +27,7 @@ describe("comments", () => {
         await as(admin).delete(`/api/comments/${byEmployee.id}`).expect(404);
     });
 
-    it("blank and over-long comments are rejected (L4)", async () => {
+    it("blank and over-long comments are rejected", async () => {
         const { admin, cards: [a] } = await createBoardFixture();
         await as(admin).post(`/api/cards/${a!.id}/comments`, { text: "   " }).expect(400);
         const res = await as(admin).post(`/api/cards/${a!.id}/comments`, { text: "x".repeat(2001) }).expect(400);

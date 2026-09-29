@@ -8,25 +8,23 @@ import { buildInviteEmail } from "../src/services/invite.service";
 import { Prisma } from "../../shared/db/generated/prisma/client";
 import { signAccessToken, verifyAccessToken, signWsTicket, verifyWsTicket } from "../../shared/auth/token";
 
-// Small pure functions: no database, no HTTP.
-
 describe("escapeHtml", () => {
     it("escapes the five HTML-special characters", () => {
         expect(escapeHtml(`<a href="x">'&'</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
     });
 });
 
-describe("buildInviteEmail (M10: HTML injection in invite emails)", () => {
+describe("buildInviteEmail (HTML injection in invite emails)", () => {
     it("renders a malicious workspace name as text, not as a link or script", () => {
         const html = buildInviteEmail(`<a href="https://evil.example">Reset password</a><script>x()</script>`, "EMPLOYEE", "http://app/invite/abc");
         expect(html).not.toContain(`<a href="https://evil.example"`);
         expect(html).not.toContain("<script>");
         expect(html).toContain("&lt;a href=&quot;https://evil.example&quot;&gt;");
-        expect(html).toContain(`href="http://app/invite/abc"`); // the real button still works
+        expect(html).toContain(`href="http://app/invite/abc"`);
     });
 });
 
-describe("parseId (M1: bad ids become 400, not a Prisma crash)", () => {
+describe("parseId (bad ids become 400, not a Prisma crash)", () => {
     it.each(["abc", "0", "-3", "1.5", "", undefined])("rejects %j", (value) => {
         expect(() => parseId(value, "board id")).toThrow(AppError);
     });
@@ -35,7 +33,7 @@ describe("parseId (M1: bad ids become 400, not a Prisma crash)", () => {
     });
 });
 
-describe("handleError (M1: one error shape, sensible status codes)", () => {
+describe("handleError (one error shape, sensible status codes)", () => {
     const fakeRes = () => {
         const res = { status: vi.fn(), json: vi.fn() };
         res.status.mockReturnValue(res);
@@ -64,7 +62,7 @@ describe("handleError (M1: one error shape, sensible status codes)", () => {
     });
 });
 
-describe("tokens (H2: WS tickets and access tokens can't stand in for each other)", () => {
+describe("tokens (WS tickets and access tokens can't stand in for each other)", () => {
     it("a WS ticket is not accepted as an access token", () => {
         expect(() => verifyAccessToken(signWsTicket(1))).toThrow();
     });

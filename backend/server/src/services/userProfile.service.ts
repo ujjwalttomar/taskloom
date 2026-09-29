@@ -2,16 +2,12 @@ import * as repo from "../repositories/userProfile.repository";
 import { getBoardRole } from "../../../shared/db/access";
 import { AppError } from "../utils/AppError";
 
-// Board-context profile: any board member can view any other board member's card
 export async function getBoardProfile(boardId: number, targetUserId: number, viewerId: number) {
-    // The viewer needs access to the board (members, and workspace admins)
     if (!(await getBoardRole(boardId, viewerId))) throw new AppError(403, "You are not a member of this board");
 
-    // Get target user's membership in this board
     const targetMembership = await repo.findBoardMember(boardId, targetUserId);
     if (!targetMembership) throw new AppError(404, "User is not a member of this board");
 
-    // Get their assigned cards in this board
     const assignments = await repo.findAssignedCardsInBoard(boardId, targetUserId);
 
     return {
@@ -32,21 +28,16 @@ export async function getBoardProfile(boardId: number, targetUserId: number, vie
     };
 }
 
-// Workspace-context profile: only workspace admins can call this
 export async function getWorkspaceProfile(workspaceId: number, targetUserId: number, viewerId: number) {
-    // Verify viewer is a workspace admin
     const viewerMembership = await repo.findViewerWorkspaceMembership(workspaceId, viewerId);
     if (!viewerMembership) throw new AppError(403, "You are not a member of this workspace");
     if (viewerMembership.role !== "ADMIN") throw new AppError(403, "Only workspace admins can view full profiles");
 
-    // Get target's workspace membership
     const targetMembership = await repo.findWorkspaceMembership(workspaceId, targetUserId);
     if (!targetMembership) throw new AppError(404, "User is not a member of this workspace");
 
-    // Get all boards in this workspace they belong to
     const boardMemberships = await repo.findBoardMembershipsInWorkspace(workspaceId, targetUserId);
 
-    // Get all assigned cards across the workspace
     const assignments = await repo.findAssignedCardsInWorkspace(workspaceId, targetUserId);
 
     return {

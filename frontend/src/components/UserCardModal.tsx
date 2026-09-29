@@ -11,7 +11,6 @@ interface Props {
     onClose: () => void;
 }
 
-
 export function UserCardModal({ userId, boardId, workspaceId, isOnline, onClose }: Props) {
     const [boardProfile, setBoardProfile] = useState<BoardProfile | null>(null);
     const [workspaceProfile, setWorkspaceProfile] = useState<WorkspaceProfile | null>(null);
@@ -57,7 +56,7 @@ export function UserCardModal({ userId, boardId, workspaceId, isOnline, onClose 
                 {/* Header */}
                 <div className="flex items-start justify-between p-5 border-b border-border">
                     <div className="flex items-center gap-3">
-                        {/* Avatar with online indicator */}
+                        {/* Avatar */}
                         <div className="relative">
                             <div
                                 className="w-12 h-12 rounded-full flex items-center justify-center text-lg font-bold text-white"
@@ -103,7 +102,6 @@ export function UserCardModal({ userId, boardId, workspaceId, isOnline, onClose 
                     ) : error ? (
                         <p className="text-red-400 text-sm text-center py-4">{error}</p>
                     ) : showWorkspace && workspaceProfile ? (
-                        /* Workspace full profile view */
                         <div className="space-y-4">
                             <button
                                 onClick={() => setShowWorkspace(false)}
@@ -153,7 +151,6 @@ export function UserCardModal({ userId, boardId, workspaceId, isOnline, onClose 
                             </div>
                         </div>
                     ) : (
-                        /* Board profile view (default) */
                         <div className="space-y-4">
                             <div>
                                 <p className="text-slate-400 text-xs mb-2 uppercase tracking-wider">
@@ -171,7 +168,6 @@ export function UserCardModal({ userId, boardId, workspaceId, isOnline, onClose 
                                 </div>
                             </div>
 
-                            {/* Full profile button — tries workspace profile API; silently absent if no access */}
                             <button
                                 onClick={handleViewFullProfile}
                                 disabled={loadingWorkspace}

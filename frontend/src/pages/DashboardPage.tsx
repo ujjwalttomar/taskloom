@@ -16,7 +16,6 @@ export function DashboardPage() {
     const [boardsLoading, setBoardsLoading] = useState(false);
     const [tab, setTab] = useState<"boards" | "members">("boards");
 
-    // Create workspace modal
     const [showCreateWorkspace, setShowCreateWorkspace] = useState(false);
     const [showCreateBoard, setShowCreateBoard] = useState(false);
     const [wsName, setWsName] = useState("");
@@ -25,14 +24,12 @@ export function DashboardPage() {
     const [createError, setCreateError] = useState("");
     const [loadError, setLoadError] = useState("");
 
-    // Edit workspace
     const [editingWsName, setEditingWsName] = useState(false);
     const [editWsNameValue, setEditWsNameValue] = useState("");
     const [savingWsName, setSavingWsName] = useState(false);
     const [deletingWs, setDeletingWs] = useState(false);
     const [leavingWs, setLeavingWs] = useState(false);
 
-    // Unified add/invite state
     const [addEmail, setAddEmail] = useState("");
     const [addRole, setAddRole] = useState("EMPLOYEE");
     const [addLoading, setAddLoading] = useState(false);
@@ -43,7 +40,6 @@ export function DashboardPage() {
     const [addSlow, setAddSlow] = useState(false);
     const slowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    // Remove member state
     const [removingMemberId, setRemovingMemberId] = useState<number | null>(null);
 
     const refreshWorkspaces = async (selectId?: number) => {
@@ -63,13 +59,13 @@ export function DashboardPage() {
                     setSelectedWorkspace(data.workspaces[0]!);
                 }
             })
-            .catch((e) => setLoadError(e.message || "Couldn't load your workspaces")) // was: spinner forever
+            .catch((e) => setLoadError(e.message || "Couldn't load your workspaces"))
             .finally(() => setLoading(false));
     }, []);
 
     useEffect(() => {
         if (!selectedWorkspace) return;
-        let cancelled = false; // switching workspaces quickly must not show the previous one's boards
+        let cancelled = false;
         setBoardsLoading(true);
         api.boards.getAll(selectedWorkspace.id)
             .then((data) => { if (!cancelled) setBoards(data.boards); })
@@ -78,7 +74,6 @@ export function DashboardPage() {
         return () => { cancelled = true; };
     }, [selectedWorkspace]);
 
-    // Reset tab when switching workspace
     const selectWorkspace = (ws: Workspace) => {
         setSelectedWorkspace(ws);
         setTab("boards");
@@ -98,7 +93,7 @@ export function DashboardPage() {
         } catch (e) {
             setCreateError((e as Error).message || "Couldn't create the workspace");
         } finally {
-            setCreating(false); // was stuck on "Creating..." after an error
+            setCreating(false);
         }
     };
 
@@ -124,11 +119,8 @@ export function DashboardPage() {
         setAddMsg("");
         setInviteLink(null);
         setAddSlow(false);
-        // Show "server starting up" hint after 3 seconds
         slowTimerRef.current = setTimeout(() => setAddSlow(true), 3000);
         try {
-            // Everyone gets an invite, existing Taskloom users too: they join when they accept.
-            // The link comes back as well, for when email isn't set up (or just to send it yourself).
             const res = await api.invites.send(selectedWorkspace.id, {
                 email: addEmail.trim(),
                 role: addRole,
@@ -146,7 +138,6 @@ export function DashboardPage() {
             setAddLoading(false);
         }
     };
-
 
     const handleCopyLink = () => {
         if (!inviteLink) return;
@@ -189,10 +180,10 @@ export function DashboardPage() {
         setLeavingWs(true);
         try {
             await api.workspaces.leave(selectedWorkspace.id);
-            await refreshWorkspaces(); // the workspace disappears from the sidebar
+            await refreshWorkspaces();
             setTab("boards");
         } catch (e: any) {
-            alert(e.message || "Couldn't leave the workspace"); // e.g. "You're the last admin…"
+            alert(e.message || "Couldn't leave the workspace");
         } finally {
             setLeavingWs(false);
         }
@@ -223,9 +214,6 @@ export function DashboardPage() {
             alert(e.message || "Failed to change role");
         }
     };
-
-
-
 
     const handleLogout = async () => {
         await logout();
@@ -406,7 +394,6 @@ export function DashboardPage() {
                                         {deletingWs ? "Deleting..." : "Delete"}
                                     </button>
                                 )}
-                                {/* Everyone can leave; the server refuses the last admin with a clear message */}
                                 <button
                                     onClick={handleLeaveWorkspace}
                                     disabled={leavingWs}
@@ -523,7 +510,7 @@ export function DashboardPage() {
                         {/* Members tab */}
                         {tab === "members" && (
                             <div className="max-w-2xl">
-                                {/* Invite a member (admins only). Everyone joins by accepting an invite */}
+                                {/* Invite member */}
                                 {isCurrentUserAdmin && (
                                     <div className="bg-surface border border-border rounded-xl p-4 mb-6">
                                         <p className="text-white text-sm font-medium mb-0.5">Invite member</p>

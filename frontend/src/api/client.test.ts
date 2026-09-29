@@ -1,9 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { api, ApiError, SESSION_EXPIRED_EVENT } from "./client";
 
-// The API client runs here against a fake `fetch`, so every server answer is scripted.
-// `routes` maps "METHOD path" to a queue of responses; each call takes the next one.
-
 type Scripted = { status: number; body?: unknown };
 let routes: Record<string, Scripted[]>;
 let calls: { method: string; path: string; init: RequestInit }[];
@@ -25,7 +22,7 @@ beforeEach(() => {
         calls.push({ method, path, init });
         const next = routes[`${method} ${path}`]?.shift();
         if (!next) throw new Error(`No scripted response for ${method} ${path}`);
-        await new Promise((r) => setTimeout(r, 5)); // let concurrent requests overlap, like a real network
+        await new Promise((r) => setTimeout(r, 5));
         return respond(next);
     }));
 });
@@ -50,10 +47,10 @@ describe("requests", () => {
     });
 });
 
-describe("error messages (M6: show the server's real message)", () => {
+describe("error messages (show the server's real message)", () => {
     it.each([
         [{ status: 403, body: { message: "Not a member of this board" } }, "Not a member of this board"],
-        [{ status: 403, body: { error: "Not a board admin!" } }, "Not a board admin!"], // older { error } shape
+        [{ status: 403, body: { error: "Not a board admin!" } }, "Not a board admin!"],
         [{ status: 429 }, "Too many requests, please slow down"],
         [{ status: 500 }, "Request failed"],
     ])("%j → %s", async (response, message) => {
@@ -65,7 +62,7 @@ describe("error messages (M6: show the server's real message)", () => {
     });
 });
 
-describe("expired access token (M6)", () => {
+describe("expired access token", () => {
     it("refreshes once and retries the request", async () => {
         script("GET /api/boards/1", { status: 401 }, { status: 200, body: { board: { id: 1 } } });
         script("POST /auth/refresh", { status: 200, body: {} });
@@ -89,7 +86,7 @@ describe("expired access token (M6)", () => {
         expect(sessionExpiredEvents).toBe(1);
     });
 
-    it("an error AFTER a successful refresh keeps its real message (it used to say 'Session expired')", async () => {
+    it("an error AFTER a successful refresh keeps its real message", async () => {
         script("GET /api/boards/1", { status: 401 }, { status: 403, body: { message: "Not a member of this board" } });
         script("POST /auth/refresh", { status: 200, body: {} });
         const err = await api.boards.getOne(1).catch((e) => e);

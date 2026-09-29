@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { as, anon, createUser, createBoardFixture, joinWorkspace, prisma } from "./helpers";
 import { sendEmail } from "../src/utils/sendEmail";
 
-describe("sending invites (M10)", () => {
+describe("sending invites", () => {
     it("an existing Taskloom user gets an invite too, and only joins after accepting (consent)", async () => {
         const { workspace, admin } = await createBoardFixture();
         const bob = await createUser("Bob");
@@ -10,12 +10,12 @@ describe("sending invites (M10)", () => {
         expect(res.body.inviteUrl).toMatch(/\/invite\/[0-9a-f]{64}$/);
         expect(sendEmail).toHaveBeenCalledWith(bob.email, expect.any(String), expect.any(String));
         const isMember = () => prisma.workspaceMember.findUnique({ where: { workspaceId_memberId: { workspaceId: workspace.id, memberId: bob.id } } });
-        expect(await isMember()).toBeNull();                       // NOT added yet
+        expect(await isMember()).toBeNull();
 
         const token = res.body.inviteUrl.split("/invite/")[1];
         await as(bob).post(`/api/invites/${token}/accept`).expect(200);
         expect((await isMember())?.role).toBe("EMPLOYEE");
-        await as(admin).post(`/api/workspaces/${workspace.id}/invites`, { email: bob.email }).expect(409); // already a member
+        await as(admin).post(`/api/workspaces/${workspace.id}/invites`, { email: bob.email }).expect(409);
     });
 
     it("there is no way to add someone without an invite (the direct-add endpoint is gone)", async () => {
@@ -69,11 +69,11 @@ describe("accepting invites", () => {
         const stranger = await createUser("Stranger");
         await as(stranger).post(`/api/invites/${token}/accept`).expect(403);
 
-        const carol = await prisma.user.create({ data: { name: "Carol", email: email.toUpperCase() } }); // stored with different case
+        const carol = await prisma.user.create({ data: { name: "Carol", email: email.toUpperCase() } });
         await as(carol).post(`/api/invites/${token}/accept`).expect(200);
         const member = await prisma.workspaceMember.findUnique({ where: { workspaceId_memberId: { workspaceId: workspace.id, memberId: carol.id } } });
         expect(member?.role).toBe("EMPLOYEE");
-        await as(carol).post(`/api/invites/${token}/accept`).expect(410); // already used
+        await as(carol).post(`/api/invites/${token}/accept`).expect(410);
     });
 
     it("an expired invite → 410", async () => {

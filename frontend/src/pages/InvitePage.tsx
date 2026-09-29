@@ -7,7 +7,6 @@ export function InvitePage() {
     const { token } = useParams<{ token: string }>();
     const { user, loading: authLoading, logout } = useAuth();
     const navigate = useNavigate();
-    // Set when the person clicked "Sign in to accept": coming back from Google login, they join straight away
     const [searchParams] = useSearchParams();
     const autoAccept = searchParams.get("autoAccept") === "1";
     const autoAcceptTried = useRef(false);
@@ -31,13 +30,12 @@ export function InvitePage() {
             .finally(() => setLoading(false));
     }, [token]);
 
-    // Sign in (or switch account), then come back here and join automatically
     const signInAndAccept = () =>
         navigate(`/?returnTo=${encodeURIComponent(`/invite/${token}?autoAccept=1`)}`);
 
     const switchAccount = async () => {
         await logout();
-        signInAndAccept(); // Google shows its account picker (prompt=select_account)
+        signInAndAccept();
     };
 
     const handleAccept = async () => {
@@ -48,7 +46,7 @@ export function InvitePage() {
             setAccepted(true);
             setTimeout(() => navigate(`/dashboard`), 1500);
         } catch (err: any) {
-            setError(err.message || "Could not accept invite"); // was err.response?.data (an Axios idiom — always undefined with fetch)
+            setError(err.message || "Could not accept invite");
         } finally {
             setAccepting(false);
         }
@@ -57,7 +55,7 @@ export function InvitePage() {
     const emailMatches = !!user && !!details && user.email.toLowerCase() === details.email.toLowerCase();
     useEffect(() => {
         if (autoAccept && emailMatches && !autoAcceptTried.current) {
-            autoAcceptTried.current = true; // once: a failure shows its error instead of retrying
+            autoAcceptTried.current = true;
             void handleAccept();
         }
     });
@@ -126,8 +124,6 @@ export function InvitePage() {
                                 <p className="text-slate-400 text-sm mb-4">
                                     Sign in with the invited email to accept.
                                 </p>
-                                {/* returnTo is carried through Google login (new users sign up there), and
-                                    autoAccept joins them as soon as they're back, so one click is enough */}
                                 <button
                                     onClick={signInAndAccept}
                                     className="w-full bg-accent hover:bg-accent-hover text-white px-4 py-3 rounded-xl text-sm font-medium transition-colors"

@@ -5,11 +5,9 @@ import { CSS } from "@dnd-kit/utilities";
 import { api } from "../api/client";
 import type { List as ListType, Card as CardType } from "../types";
 
-// ─── Draggable Card ────────────────────────────────────────────────────────────
-
 function SortableCard({ card, onClick }: { card: CardType; onClick: () => void }) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-        id: `card-${card.id}`, // namespaced: list and card ids must never collide in one DndContext
+        id: `card-${card.id}`,
         data: { type: "card", cardId: card.id, card },
     });
 
@@ -25,7 +23,6 @@ function SortableCard({ card, onClick }: { card: CardType; onClick: () => void }
             style={style}
             className="bg-elevated border border-border hover:border-accent/30 rounded-xl px-3 py-2.5 cursor-pointer group transition-colors"
         >
-            {/* Drag handle area covers the card but click still works */}
             <div
                 {...attributes}
                 {...listeners}
@@ -54,8 +51,6 @@ function SortableCard({ card, onClick }: { card: CardType; onClick: () => void }
     );
 }
 
-// ─── List ──────────────────────────────────────────────────────────────────────
-
 interface ListProps {
     list: ListType;
     boardId: number;
@@ -64,7 +59,6 @@ interface ListProps {
     onListDeleted: (listId: number) => void;
     onListRenamed: (listId: number, title: string) => void;
     isDragging?: boolean;
-    /** Deleting a list needs board admin (renaming doesn't) */
     canDelete?: boolean;
 }
 
@@ -77,7 +71,6 @@ export function List({ list, boardId, onCardCreated, onCardClick, onListDeleted,
     const [menuOpen, setMenuOpen] = useState(false);
     const [error, setError] = useState("");
 
-    // Sortable — only the drag handle gets listeners, outer div gets setNodeRef + transform
     const {
         attributes,
         listeners,
@@ -89,7 +82,6 @@ export function List({ list, boardId, onCardCreated, onCardClick, onListDeleted,
         data: { type: "list", listId: list.id, list },
     });
 
-    // Make the cards container droppable so cards can be dropped into this list
     const { setNodeRef: setDropRef } = useDroppable({
         id: `droppable-list-${list.id}`,
         data: { type: "list", listId: list.id },
@@ -128,7 +120,7 @@ export function List({ list, boardId, onCardCreated, onCardClick, onListDeleted,
             await api.lists.update(boardId, list.id, { title: titleValue.trim() });
             onListRenamed(list.id, titleValue.trim());
         } catch (e) {
-            setTitleValue(list.title); // put the old name back
+            setTitleValue(list.title);
             setError((e as Error).message || "Couldn't rename the list");
         } finally {
             setEditingTitle(false);
@@ -153,11 +145,10 @@ export function List({ list, boardId, onCardCreated, onCardClick, onListDeleted,
             style={style}
             className="flex flex-col w-72 shrink-0 bg-surface border border-border rounded-2xl max-h-full"
         >
-            {/* List header — only this div is the drag handle */}
+            {/* Header */}
             <div
                 className="flex items-center justify-between px-4 pt-4 pb-2"
             >
-                {/* Drag grip — separate element so title click doesn't drag */}
                 <div
                     {...attributes}
                     {...listeners}
@@ -234,7 +225,7 @@ export function List({ list, boardId, onCardCreated, onCardClick, onListDeleted,
 
             {error && <p className="px-4 pb-2 text-xs text-red-400">{error}</p>}
 
-            {/* Cards — droppable + sortable */}
+            {/* Cards */}
             <div ref={setDropRef} className="flex flex-col gap-2 px-3 overflow-y-auto flex-1 pb-2 min-h-[8px]">
                 <SortableContext
                     items={list.cards.map((c) => `card-${c.id}`)}

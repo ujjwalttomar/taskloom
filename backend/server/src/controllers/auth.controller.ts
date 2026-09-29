@@ -6,7 +6,6 @@ import { AppError } from "../utils/AppError";
 import { handleError } from "../utils/handleError";
 import { signWsTicket } from "../../../shared/auth/token";
 
-// Evaluated per call: this module is imported before dotenv.config() runs
 const isProduction = () => process.env.NODE_ENV === "production";
 
 const cookieOpts = (maxAge: number) => ({
@@ -16,8 +15,6 @@ const cookieOpts = (maxAge: number) => ({
     maxAge,
 });
 
-// Short-lived cookie holding the OAuth `state` + where to go after login.
-// Lax is enough: it is read on the top-level redirect back from Google, on this same host.
 const OAUTH_COOKIE = "oauth_state";
 const oauthCookieOpts = () => ({
     httpOnly: true,
@@ -26,14 +23,12 @@ const oauthCookieOpts = () => ({
     path: "/auth",
 });
 
-/** Only same-site relative paths are allowed, so the redirect can't be abused (open redirect). */
 function safeReturnTo(value: unknown): string {
     if (typeof value !== "string" || value.length > 300) return "/dashboard";
     if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/dashboard";
     return value;
 }
 
-/** Send the user back to the app with a short error code instead of a raw JSON error page. */
 function failLogin(res: Response, code: string) {
     res.clearCookie(OAUTH_COOKIE, oauthCookieOpts());
     res.redirect(`${process.env.FRONTEND_URL}/?authError=${code}`);
@@ -49,12 +44,10 @@ export const redirectToGoogle = (req: Request, res: Response) => {
 };
 
 export const handleGoogleCallback = async (req: Request, res: Response) => {
-    // The user pressed "Cancel" on Google's consent screen
     if (req.query.error) return failLogin(res, "cancelled");
 
     const parsed = GoogleCallbackSchema.safeParse({ query: req.query });
     const saved = req.cookies[OAUTH_COOKIE] as { state?: string; returnTo?: string } | undefined;
-    // `state` must match the one we issued to THIS browser — blocks login CSRF
     if (!parsed.success || !saved?.state || saved.state !== parsed.data.query.state) {
         return failLogin(res, "invalid_state");
     }
@@ -108,8 +101,6 @@ export const logoutUser = async (req: Request, res: Response) => {
     }
 };
 
-// GET /auth/ws-ticket — a 60-second token the browser passes to the WebSocket server.
-// Needed because the auth cookie belongs to this host and is never sent to the WS host.
 export const getWsTicket = (req: Request, res: Response) => {
     res.status(200).json({ ticket: signWsTicket(req.userId!) });
 };

@@ -1,5 +1,3 @@
-// "dotenv/config" must be the FIRST import: imports run in order, before any code below,
-// and app.ts (plus the modules it imports) reads process.env while loading.
 import "dotenv/config";
 import app from "./app";
 

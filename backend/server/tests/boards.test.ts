@@ -6,7 +6,7 @@ describe("boards: access", () => {
         const { board, employee, outsider } = await createBoardFixture();
         await as(employee).get(`/api/boards/${board.id}`).expect(200);
         const res = await as(outsider).get(`/api/boards/${board.id}`).expect(403);
-        expect(res.body.message).toBeDefined(); // { message }, not { error } (M1)
+        expect(res.body.message).toBeDefined();
     });
 
     it("only board admins can rename or delete the board", async () => {
@@ -22,7 +22,7 @@ describe("boards: access", () => {
     });
 });
 
-describe("boards: payloads (M9, L1)", () => {
+describe("boards: payloads", () => {
     it("cards come with their assignees, and users expose only id / name / email", async () => {
         const { board, admin, employee, cards } = await createBoardFixture();
         await as(admin).post(`/api/cards/${cards[1]!.id}/assign`, { userId: employee.id }).expect(201);
@@ -40,7 +40,7 @@ describe("boards: payloads (M9, L1)", () => {
     });
 });
 
-describe("boards: validation (L4)", () => {
+describe("boards: validation", () => {
     it("rejects blank and over-long titles", async () => {
         const { workspace, board, admin } = await createBoardFixture();
         await as(admin).patch(`/api/boards/${board.id}`, { title: "   " }).expect(400);

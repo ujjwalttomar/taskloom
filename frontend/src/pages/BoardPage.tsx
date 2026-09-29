@@ -27,12 +27,9 @@ import { UserCardModal } from "../components/UserCardModal";
 import type { Board, List as ListType, Card, WsEvent } from "../types";
 import { stringToColor } from "../utils/color";
 
-// Custom collision detection: prefer pointerWithin, fall back to rectIntersection
 const collisionDetection: CollisionDetection = (args) => {
-    // First try pointer-based (most accurate for the pointer position)
     const pointerCollisions = pointerWithin(args);
     if (pointerCollisions.length > 0) return pointerCollisions;
-    // Fall back to rect intersection
     return rectIntersection(args);
 };
 
@@ -45,7 +42,6 @@ export function BoardPage() {
     const userIdRef = useRef<number | undefined>(user?.id);
     useEffect(() => { userIdRef.current = user?.id; }, [user?.id]);
 
-    // The open CardModal subscribes here to receive comment/assignment events for its card
     const cardEventListeners = useRef(new Set<(event: WsEvent) => void>());
     const subscribeCardEvents = useCallback((listener: (event: WsEvent) => void) => {
         cardEventListeners.current.add(listener);
@@ -62,11 +58,9 @@ export function BoardPage() {
     const [submitting, setSubmitting] = useState(false);
     const [addListError, setAddListError] = useState("");
 
-    // DnD active item tracking
     const [activeListId, setActiveListId] = useState<number | null>(null);
     const [activeCardId, setActiveCardId] = useState<number | null>(null);
 
-    // Members panel
     const [showMembers, setShowMembers] = useState(false);
     const [addMemberEmail, setAddMemberEmail] = useState("");
     const [addMemberRole, setAddMemberRole] = useState("EMPLOYEE");
@@ -74,26 +68,20 @@ export function BoardPage() {
     const [addMemberError, setAddMemberError] = useState("");
     const [removingMemberId, setRemovingMemberId] = useState<number | null>(null);
 
-    // Board edit/delete
     const [editingBoardTitle, setEditingBoardTitle] = useState(false);
     const [boardTitleValue, setBoardTitleValue] = useState("");
     const [showBoardMenu, setShowBoardMenu] = useState(false);
 
-    // Snapshot of lists at drag start — used to revert on failure
     const [listsSnapshot, setListsSnapshot] = useState<ListType[]>([]);
 
-    // Online presence
     const [onlineUserIds, setOnlineUserIds] = useState<Set<number>>(new Set());
 
-    // User card modal
     const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
 
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
     );
 
-    // Loads (or reloads) the whole board. Also used to resync after a WebSocket reconnect,
-    // because events sent while we were disconnected are gone for good.
     const loadBoard = useCallback(() => {
         return api.boards.getOne(boardId).then((data) => {
             setBoard(data.board);
@@ -174,7 +162,6 @@ export function BoardPage() {
                     return next;
                 });
                 break;
-            // ── Events the board used to ignore ──────────────────────────────
             case "card_assigned":
                 setLists((prev) => prev.map((l) => ({
                     ...l,
@@ -197,7 +184,6 @@ export function BoardPage() {
                     : prev);
                 break;
             case "member_role_updated":
-                // My own effective role may have changed (board role or workspace role): ask the server
                 if (event.member.memberId === userIdRef.current) {
                     loadBoard();
                     break;
@@ -208,8 +194,6 @@ export function BoardPage() {
                 } : prev);
                 break;
             case "member_removed":
-                // If *I* was removed, re-check: a workspace admin keeps access without being a member.
-                // loadBoard sends me to the dashboard if the board now answers 403.
                 if (event.memberId === userIdRef.current) {
                     loadBoard();
                     break;
@@ -224,32 +208,24 @@ export function BoardPage() {
 
     const wsStatus = useWebSocket(boardId, handleWsEvent, { onReconnect: loadBoard });
 
-    // ─── Helpers ────────────────────────────────────────────────────────────────
-
-    // dnd-kit ids are namespaced ("list-3", "card-3") so a list and a card with the same
-    // numeric id can't collide; the real numeric ids travel in `data`.
     type DragData = { type?: "list" | "card"; listId?: number; cardId?: number } | undefined;
 
     const findListByCardId = (source: ListType[], cardId: number) =>
         source.find((l) => l.cards.some((c) => c.id === cardId));
 
-    /** Which list is the pointer over: a list column, a list's card area, or a card inside a list? */
     const resolveTargetList = (source: ListType[], data: DragData) => {
         if (data?.type === "list") return source.find((l) => l.id === data.listId);
         if (data?.type === "card" && data.cardId !== undefined) return findListByCardId(source, data.cardId);
         return undefined;
     };
 
-    // ─── DnD Handlers ───────────────────────────────────────────────────────────
-
     const handleDragStart = (event: DragStartEvent) => {
         const data = event.active.data.current as DragData;
-        setListsSnapshot(lists); // restored if the drop fails or lands outside
+        setListsSnapshot(lists);
         if (data?.type === "list") setActiveListId(data.listId ?? null);
         if (data?.type === "card") setActiveCardId(data.cardId ?? null);
     };
 
-    // While a card is dragged over ANOTHER list, move it there right away (optimistic preview)
     const handleDragOver = (event: DragOverEvent) => {
         const { active, over } = event;
         const activeData = active.data.current as DragData;
@@ -282,13 +258,12 @@ export function BoardPage() {
         setActiveListId(null);
         setActiveCardId(null);
         if (!over) {
-            setLists(listsSnapshot); // dropped outside — undo the preview
+            setLists(listsSnapshot);
             return;
         }
 
-        // ── List reorder ────────────────────────────────────────────────────────
         if (activeData?.type === "list") {
-            const target = resolveTargetList(lists, overData); // over a list, its card area, or one of its cards
+            const target = resolveTargetList(lists, overData);
             const oldIndex = lists.findIndex((l) => l.id === activeData.listId);
             const newIndex = target ? lists.findIndex((l) => l.id === target.id) : -1;
             if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
@@ -308,10 +283,9 @@ export function BoardPage() {
             return;
         }
 
-        // ── Card move / reorder ─────────────────────────────────────────────────
         if (activeData?.type !== "card" || activeData.cardId === undefined) return;
         const cardId = activeData.cardId;
-        const current = findListByCardId(lists, cardId); // where it is now (after any cross-list preview)
+        const current = findListByCardId(lists, cardId);
         const target = resolveTargetList(lists, overData);
         if (!current || !target) {
             setLists(listsSnapshot);
@@ -319,8 +293,6 @@ export function BoardPage() {
         }
         const card = current.cards.find((c) => c.id === cardId)!;
 
-        // 1. Work out the FINAL order of the target list first. Same rule as dnd-kit's sortable
-        //    animation: dropping on a card takes that card's slot (so moving down lands after it).
         let finalCards: Card[];
         if (current.id === target.id && overData?.type === "card") {
             const from = target.cards.findIndex((c) => c.id === cardId);
@@ -331,13 +303,11 @@ export function BoardPage() {
             const at = rest.findIndex((c) => c.id === overData.cardId);
             finalCards = [...rest.slice(0, at), { ...card, listId: target.id }, ...rest.slice(at)];
         } else {
-            // Dropped on the list area: keep the preview position, or append if it isn't there yet
             finalCards = current.id === target.id
                 ? target.cards
                 : [...target.cards.filter((c) => c.id !== cardId), { ...card, listId: target.id }];
         }
 
-        // Nothing actually moved → no request
         const original = findListByCardId(listsSnapshot, cardId);
         if (original?.id === target.id &&
             original.cards.map((c) => c.id).join() === finalCards.map((c) => c.id).join()) {
@@ -345,7 +315,6 @@ export function BoardPage() {
             return;
         }
 
-        // 2. Show it, then 3. derive the neighbours from the final order (never the card itself)
         const index = finalCards.findIndex((c) => c.id === cardId);
         setLists((prev) => prev.map((l) =>
             l.id === target.id ? { ...l, cards: finalCards } : { ...l, cards: l.cards.filter((c) => c.id !== cardId) }));
@@ -356,7 +325,6 @@ export function BoardPage() {
                 afterCardId: finalCards[index - 1]?.id,
                 beforeCardId: finalCards[index + 1]?.id,
             });
-            // Keep the server's order value so the next move computes from the same numbers
             setLists((prev) => prev.map((l) => ({
                 ...l,
                 cards: l.cards.map((c) => (c.id === cardId ? { ...c, order: saved.order, listId: saved.listId } : c)),
@@ -365,8 +333,6 @@ export function BoardPage() {
             setLists(listsSnapshot);
         }
     };
-
-    // ─── Other handlers ─────────────────────────────────────────────────────────
 
     const handleAddList = async () => {
         if (!newListTitle.trim()) return;
@@ -378,7 +344,7 @@ export function BoardPage() {
             setNewListTitle("");
             setAddingList(false);
         } catch (e) {
-            setAddListError((e as Error).message || "Couldn't add the list"); // was: stuck on "Adding..."
+            setAddListError((e as Error).message || "Couldn't add the list");
         } finally {
             setSubmitting(false);
         }
@@ -470,13 +436,8 @@ export function BoardPage() {
         }
     };
 
-    // Board admins can rename/delete the board, manage members and delete lists.
-    // The server enforces this anyway; hiding the controls avoids confusing 403s for employees.
-    // myRole comes from the server because workspace admins are board admins without being in
-    // board.members; the members list is only a fallback.
     const isBoardAdmin = (board?.myRole ?? board?.members.find((m) => m.memberId === user?.id)?.role) === "ADMIN";
 
-    // DragOverlay content
     const activeList = activeListId ? lists.find((l) => l.id === activeListId) : null;
     const activeCard = activeCardId
         ? lists.flatMap((l) => l.cards).find((c) => c.id === activeCardId)
@@ -528,7 +489,7 @@ export function BoardPage() {
                         <h1 className="text-white font-semibold text-sm">{board?.title}</h1>
                     )}
 
-                    {/* Board 3-dot menu (rename / delete — board admins only) */}
+                    {/* Board menu */}
                     {isBoardAdmin && (<div className="relative">
                         <button
                             onClick={() => setShowBoardMenu(!showBoardMenu)}
@@ -564,7 +525,6 @@ export function BoardPage() {
                 </div>
 
                 <div className="ml-auto flex items-center gap-3">
-                    {/* Live-updates status: tells the user when changes from others aren't arriving */}
                     {wsStatus !== "live" && (
                         <span className="flex items-center gap-1.5 text-xs text-amber-400" title="Live updates paused — reconnecting">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
@@ -687,7 +647,7 @@ export function BoardPage() {
                                     ))}
                                 </div>
 
-                                {/* Add member form (board admins only) */}
+                                {/* Add member */}
                                 {isBoardAdmin && (
                                 <div className="px-4 py-3 border-t border-border">
                                     <p className="text-slate-400 text-xs mb-2">Add workspace member to board</p>
@@ -727,7 +687,7 @@ export function BoardPage() {
                 </div>
             </header>
 
-            {/* Board canvas — horizontal scroll here, NOT on the DndContext wrapper */}
+            {/* Board canvas */}
             <div className="flex-1 overflow-x-auto overflow-y-hidden">
                 <DndContext
                     sensors={sensors}
@@ -736,7 +696,6 @@ export function BoardPage() {
                     onDragOver={handleDragOver}
                     onDragEnd={handleDragEnd}
                 >
-                    {/* Inner row — inline-flex so it sizes to content and lets the outer div scroll */}
                     <div className="inline-flex gap-4 h-full pt-5 px-5 pb-5 items-start">
                         <SortableContext
                             items={lists.map((l) => `list-${l.id}`)}
@@ -804,7 +763,7 @@ export function BoardPage() {
                         </div>
                     </div>
 
-                    {/* Drag overlay — ghost while dragging */}
+                    {/* Drag overlay */}
                     <DragOverlay>
                         {activeList && (
                             <div className="flex flex-col w-72 bg-surface border border-accent/30 rounded-2xl opacity-90 rotate-2 shadow-2xl">

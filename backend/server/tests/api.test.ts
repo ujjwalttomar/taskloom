@@ -2,9 +2,7 @@ import { describe, it, expect } from "vitest";
 import { anon, as, createUser } from "./helpers";
 import { signWsTicket, verifyWsTicket } from "../../shared/auth/token";
 
-// The behaviour every endpoint shares: JSON errors, bad ids, authentication.
-
-describe("errors are always JSON (M1)", () => {
+describe("errors are always JSON", () => {
     it("GET /health", async () => {
         await anon().get("/health").expect(200, { status: "ok" });
     });
@@ -48,7 +46,7 @@ describe("authentication", () => {
         expect(res.body.user).toMatchObject({ id: user.id, email: user.email });
     });
 
-    it("/auth/ws-ticket needs login, and returns a ticket for the caller (H2)", async () => {
+    it("/auth/ws-ticket needs login, and returns a ticket for the caller", async () => {
         await anon().get("/auth/ws-ticket").expect(401);
         const user = await createUser();
         const res = await as(user).get("/auth/ws-ticket").expect(200);

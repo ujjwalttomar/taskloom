@@ -2,7 +2,6 @@ import { Request, Response } from "express";
 import * as userProfileService from "../services/userProfile.service";
 import { handleError } from "../utils/handleError";
 
-// GET /api/boards/:boardId/members/:memberId/profile
 export const getBoardProfile = async (req: Request, res: Response) => {
     try {
         const boardId = parseInt(req.params["boardId"] as string);
@@ -15,7 +14,6 @@ export const getBoardProfile = async (req: Request, res: Response) => {
     }
 };
 
-// GET /api/workspaces/:workspaceId/members/:memberId/profile
 export const getWorkspaceProfile = async (req: Request, res: Response) => {
     try {
         const workspaceId = parseInt(req.params["workspaceId"] as string);

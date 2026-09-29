@@ -1,10 +1,8 @@
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-// Same rule as api/client.ts: production defaults to same-origin (the Vercel proxy)
 const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:3000" : "");
 
-// Codes sent back by the server as /?authError=<code>
 const AUTH_ERRORS: Record<string, string> = {
     cancelled: "Sign-in was cancelled.",
     invalid_state: "Your sign-in session expired. Please try again.",
@@ -12,7 +10,6 @@ const AUTH_ERRORS: Record<string, string> = {
     login_failed: "Sign-in failed. Please try again in a moment.",
 };
 
-/** Only same-site paths (e.g. /invite/abc) — never an absolute URL. */
 function safeReturnTo(value: string | null): string | null {
     return value && value.startsWith("/") && !value.startsWith("//") ? value : null;
 }

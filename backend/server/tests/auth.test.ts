@@ -3,8 +3,6 @@ import { anon, createUser, prisma } from "./helpers";
 import { AppError } from "../src/utils/AppError";
 import * as authService from "../src/services/auth.service";
 
-// Google itself can't be called from tests, so only the code-for-tokens exchange is mocked.
-// Everything Taskloom does around it (state check, cookies, redirects) runs for real.
 vi.mock("../src/services/auth.service", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../src/services/auth.service")>()),
     handleGoogleLogin: vi.fn(),
@@ -13,7 +11,6 @@ const handleGoogleLogin = vi.mocked(authService.handleGoogleLogin);
 
 const FRONTEND = "http://localhost:5173";
 
-/** Start a login and return the oauth_state cookie + the state that was sent to Google. */
 async function startLogin(returnTo?: string) {
     const res = await anon().get("/auth/google").query(returnTo ? { returnTo } : {}).expect(302);
     const google = new URL(res.headers.location!);
@@ -22,7 +19,7 @@ async function startLogin(returnTo?: string) {
     return { google, cookie: cookie.split(";")[0]!, saved };
 }
 
-describe("GET /auth/google (M2, H9)", () => {
+describe("GET /auth/google", () => {
     it("redirects to Google with a random state, stored in a short-lived httpOnly cookie", async () => {
         const { google, cookie, saved } = await startLogin();
         expect(google.hostname).toBe("accounts.google.com");
@@ -42,8 +39,6 @@ describe("GET /auth/google (M2, H9)", () => {
 });
 
 describe("GET /auth/google/callback", () => {
-    // Braces matter: a function RETURNED from beforeEach is run as a cleanup hook after the test,
-    // and mockReset() returns the mock itself, so `() => mock.mockReset()` would call the mock.
     beforeEach(() => {
         handleGoogleLogin.mockReset();
     });
@@ -92,7 +87,7 @@ describe("GET /auth/google/callback", () => {
     });
 });
 
-describe("refresh tokens (M11)", () => {
+describe("refresh tokens", () => {
     const addToken = async (userId: number, msFromNow: number) => {
         const token = `rt-${Date.now()}-${Math.random()}`;
         await prisma.refreshToken.create({ data: { token, userId, expiresAt: new Date(Date.now() + msFromNow) } });

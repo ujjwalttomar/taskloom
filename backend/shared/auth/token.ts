@@ -26,11 +26,6 @@ export function verifyAccessToken(token: string): TokenPayload {
     return payload;
 }
 
-/**
- * Short-lived ticket for opening a WebSocket. The browser fetches it from the REST API
- * (where the auth cookie lives) and passes it in the WS URL, because the cookie is
- * host-only and never reaches the separately hosted WebSocket server.
- */
 export function signWsTicket(userId: number): string {
     return jwt.sign({ userId, purpose: "ws" }, getSecret(), { expiresIn: WS_TICKET_EXPIRY });
 }

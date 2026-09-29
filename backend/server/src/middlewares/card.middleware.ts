@@ -2,9 +2,6 @@ import { Request, Response, NextFunction } from "express";
 import prisma from "../../../shared/db/client";
 import { parseId } from "../utils/parseId";
 
-// Card/list routes don't carry the board id in the URL. These resolvers look it up
-// from the object itself, so isBoardMember can run — and the id can't be spoofed.
-
 export const resolveBoardFromList = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const listId = parseId(req.params.listId, "list id");

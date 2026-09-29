@@ -1,11 +1,7 @@
-// Unset in production → same-origin requests, which vercel.json proxies to the API. That makes the
-// auth cookies first-party (needed for Safari/Firefox, H3). Unset in dev → the local API.
 const BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:3000" : "");
 
-/** Fired when the session can't be refreshed; AuthProvider listens and logs the user out. */
 export const SESSION_EXPIRED_EVENT = "taskloom:session-expired";
 
-/** Error carrying the HTTP status, so callers can react to e.g. 403/404 specifically. */
 export class ApiError extends Error {
     status: number;
     constructor(status: number, message: string) {
@@ -18,19 +14,16 @@ function send(path: string, options?: RequestInit) {
     return fetch(`${BASE}${path}`, {
         ...options,
         credentials: "include",
-        // Only JSON bodies need Content-Type; setting it on GET/DELETE forces an extra CORS preflight
         headers: { ...(options?.body ? { "Content-Type": "application/json" } : {}), ...options?.headers },
     });
 }
 
 async function toError(res: Response): Promise<ApiError> {
     const body = await res.json().catch(() => null);
-    // The API answers { message }; older/edge responses may use { error }
     const message = body?.message ?? body?.error ?? (res.status === 429 ? "Too many requests, please slow down" : "Request failed");
     return new ApiError(res.status, message);
 }
 
-// Single-flight refresh: if several requests get a 401 at once, they all wait on ONE refresh call
 let refreshing: Promise<boolean> | null = null;
 function refreshSession(): Promise<boolean> {
     refreshing ??= send("/auth/refresh", { method: "POST" })
@@ -43,7 +36,6 @@ function refreshSession(): Promise<boolean> {
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
     let res = await send(path, options);
 
-    // Access token (15 min) expired → refresh once and retry. Never for the auth endpoints themselves.
     if (res.status === 401 && !path.startsWith("/auth/refresh") && !path.startsWith("/auth/logout")) {
         if (!(await refreshSession())) {
             window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
@@ -52,21 +44,16 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
         res = await send(path, options);
     }
 
-    if (!res.ok) throw await toError(res); // the server's real message, not a generic one
+    if (!res.ok) throw await toError(res);
     return res.json();
 }
-
-// ─── Auth ────────────────────────────────────────────────
 
 export const api = {
     auth: {
         me: () => request<{ user: import("../types").User }>("/auth/me"),
         logout: () => request<{ message: string }>("/auth/logout", { method: "POST" }),
-        // Short-lived token for the WebSocket server (the auth cookie never reaches its host)
         wsTicket: () => request<{ ticket: string }>("/auth/ws-ticket"),
     },
-
-    // ─── Workspaces ─────────────────────────────────────
 
     workspaces: {
         getAll: () => request<{ workspaces: import("../types").Workspace[] }>("/api/workspaces"),
@@ -90,8 +77,6 @@ export const api = {
             request(`/api/workspaces/${id}/members/${memberId}`, { method: "DELETE" }),
         leave: (id: number) => request<{ message: string }>(`/api/workspaces/${id}/leave`, { method: "POST" }),
     },
-
-    // ─── Boards ──────────────────────────────────────────
 
     boards: {
         getAll: (workspaceId: number) =>
@@ -123,8 +108,6 @@ export const api = {
             request(`/api/boards/${boardId}/members/${memberId}`, { method: "DELETE" }),
     },
 
-    // ─── Lists ───────────────────────────────────────────
-
     lists: {
         create: (boardId: number, data: { title: string }) =>
             request<{ list: import("../types").List }>(`/api/boards/${boardId}/lists`, {
@@ -144,8 +127,6 @@ export const api = {
                 body: JSON.stringify(data),
             }),
     },
-
-    // ─── Cards ───────────────────────────────────────────
 
     cards: {
         getOne: (cardId: number) =>
@@ -176,8 +157,6 @@ export const api = {
             request(`/api/cards/${cardId}/assign/${userId}`, { method: "DELETE" }),
     },
 
-    // ─── Comments ────────────────────────────────────────
-
     comments: {
         create: (cardId: number, data: { text: string }) =>
             request<{ comment: import("../types").Comment }>(`/api/cards/${cardId}/comments`, {
@@ -193,16 +172,12 @@ export const api = {
             request<{ commentId: number }>(`/api/comments/${commentId}`, { method: "DELETE" }),
     },
 
-    // ─── User Profiles ───────────────────────────────────
-
     userProfiles: {
         getBoardProfile: (boardId: number, memberId: number) =>
             request<{ profile: import("../types").BoardProfile }>(`/api/boards/${boardId}/members/${memberId}/profile`),
         getWorkspaceProfile: (workspaceId: number, memberId: number) =>
             request<{ profile: import("../types").WorkspaceProfile }>(`/api/workspaces/${workspaceId}/members/${memberId}/profile`),
     },
-
-    // ─── Invites ─────────────────────────────────────────
 
     invites: {
         send: (workspaceId: number, data: { email: string; role?: string }) =>

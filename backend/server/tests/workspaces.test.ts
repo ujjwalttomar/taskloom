@@ -6,7 +6,7 @@ describe("workspaces: roles", () => {
     it("the creator becomes ADMIN, and sees the workspace in their list", async () => {
         const user = await createUser();
         const ws = (await as(user).post("/api/workspaces", { name: "  Acme  " }).expect(201)).body.workspace;
-        expect(ws.name).toBe("Acme"); // trimmed (L4)
+        expect(ws.name).toBe("Acme");
         const member = await prisma.workspaceMember.findUnique({ where: { workspaceId_memberId: { workspaceId: ws.id, memberId: user.id } } });
         expect(member?.role).toBe("ADMIN");
         const list = (await as(user).get("/api/workspaces").expect(200)).body.workspaces;
@@ -21,21 +21,21 @@ describe("workspaces: roles", () => {
         await as(employee).delete(`/api/workspaces/${workspace.id}`).expect(403);
     });
 
-    it("a blank name is rejected on create and on edit (L4)", async () => {
+    it("a blank name is rejected on create and on edit", async () => {
         const { workspace, admin } = await createBoardFixture();
         await as(admin).post("/api/workspaces", { name: "   " }).expect(400);
         await as(admin).patch(`/api/workspaces/${workspace.id}`, { name: "" }).expect(400);
     });
 });
 
-describe("workspaces: last-admin guard (M12)", () => {
+describe("workspaces: last-admin guard", () => {
     it("the only admin can't demote or remove themselves", async () => {
         const { workspace, admin } = await createBoardFixture();
         await as(admin).patch(`/api/workspaces/${workspace.id}/members/${admin.id}`, { role: "EMPLOYEE" }).expect(400);
         await as(admin).delete(`/api/workspaces/${workspace.id}/members/${admin.id}`).expect(400);
     });
 
-    it("but setting an employee to EMPLOYEE is fine (it used to be blocked too)", async () => {
+    it("but setting an employee to EMPLOYEE is fine", async () => {
         const { workspace, admin, employee } = await createBoardFixture();
         await as(admin).patch(`/api/workspaces/${workspace.id}/members/${employee.id}`, { role: "EMPLOYEE" }).expect(200);
     });
@@ -47,7 +47,7 @@ describe("workspaces: last-admin guard (M12)", () => {
     });
 });
 
-describe("removing a workspace member revokes their board access (C4)", () => {
+describe("removing a workspace member revokes their board access", () => {
     it("board access, board memberships and assignments all go, and the board is told", async () => {
         const { workspace, board, admin, employee, cards } = await createBoardFixture();
         await as(employee).post(`/api/cards/${cards[0]!.id}/assign`, { userId: employee.id }).expect(201);
@@ -64,7 +64,7 @@ describe("removing a workspace member revokes their board access (C4)", () => {
     });
 });
 
-describe("workspaces: payloads (L1)", () => {
+describe("workspaces: payloads", () => {
     it("member users expose only id / name / email, and a workspace lists only the boards you're on", async () => {
         const { workspace, board, admin, employee } = await createBoardFixture();
         const adminOnly = (await as(admin).post(`/api/workspaces/${workspace.id}/boards`, { title: "Admins only" }).expect(201)).body.board;
@@ -75,13 +75,12 @@ describe("workspaces: payloads (L1)", () => {
 
         const one = (await as(employee).get(`/api/workspaces/${workspace.id}`).expect(200)).body.workspace;
         for (const m of one.members) expect(Object.keys(m.user).sort()).toEqual(["email", "id", "name"]);
-        expect(one.boards.map((b: { id: number }) => b.id)).toEqual([board.id]);          // not adminOnly
+        expect(one.boards.map((b: { id: number }) => b.id)).toEqual([board.id]);
 
         const asAdmin = (await as(admin).get(`/api/workspaces/${workspace.id}`).expect(200)).body.workspace;
         expect(asAdmin.boards.map((b: { id: number }) => b.id).sort()).toEqual([board.id, adminOnly.id].sort());
     });
 });
-
 
 describe("leaving a workspace", () => {
     it("an employee can leave: workspace, boards and assignments go, and the boards are told", async () => {
@@ -94,7 +93,6 @@ describe("leaving a workspace", () => {
         await as(employee).get(`/api/workspaces/${workspace.id}`).expect(403);
         await as(employee).get(`/api/boards/${board.id}`).expect(403);
         expect(await prisma.assignedCard.count({ where: { userId: employee.id } })).toBe(0);
-        // senderId 0, so the leaver's own open tabs hear it too
         expect(publishBoardEvent).toHaveBeenCalledWith(board.id, 0, { type: "member_removed", memberId: employee.id });
     });
 

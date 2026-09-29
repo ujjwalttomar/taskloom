@@ -42,11 +42,9 @@ export async function moveCard(
     const card = await repo.findCardWithList(cardId);
     if (!card) throw new AppError(404, "Card not found");
 
-    // Scoped to the card's own board: a list on another board simply isn't found
     const tList = await listRepo.findListInBoard(card.list.boardId, targetListId);
     if (!tList) throw new AppError(400, "Target list is not on this board");
 
-    // Neighbours must be other cards in the TARGET list — otherwise their order values are meaningless here
     const neighbour = async (id: number) => {
         if (id === cardId) throw new AppError(400, "A card can't be its own neighbour");
         const n = await repo.findCardInList(targetListId, id);
@@ -59,7 +57,6 @@ export async function moveCard(
         const [afterCard, beforeCard] = await Promise.all([neighbour(afterCardId), neighbour(beforeCardId)]);
         newOrder = (afterCard.order + beforeCard.order) / 2;
     } else if (afterCardId) {
-        // Place it between `after` and whatever currently follows it (so a single neighbour never causes a tie)
         const after = await neighbour(afterCardId);
         const next = await repo.findNextCard(targetListId, after.order, cardId);
         newOrder = next ? (after.order + next.order) / 2 : after.order + 1;
@@ -68,7 +65,6 @@ export async function moveCard(
         const prev = await repo.findPrevCard(targetListId, before.order, cardId);
         newOrder = prev ? (prev.order + before.order) / 2 : before.order / 2;
     } else {
-        // No neighbours given → append to the end (was order = 1, which collided with existing cards)
         const last = await repo.findLastCardInList(targetListId, cardId);
         newOrder = last ? last.order + 1 : 1;
     }
@@ -107,7 +103,6 @@ export async function unassignCard(
     requesterId: number,
     requesterRole: string,
 ) {
-    // Same rule as assigning: members manage their own assignment, admins manage anyone's
     if (requesterRole !== "ADMIN" && targetUserId !== requesterId) {
         throw new AppError(403, "Can only unassign yourself");
     }

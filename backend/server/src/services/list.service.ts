@@ -34,7 +34,6 @@ export async function changeListOrder(
     afterListId?: number,
     beforeListId?: number,
 ) {
-    // Neighbours must be on the same board, otherwise their order values mean nothing here
     const neighbour = async (id: number) => {
         const list = await repo.findListInBoard(boardId, id);
         if (!list) throw new AppError(400, "Adjacent list is not on this board");

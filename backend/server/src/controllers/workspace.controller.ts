@@ -81,7 +81,6 @@ export const updateMemberRole = async (req: Request, res: Response) => {
     }
 };
 
-// POST /api/workspaces/:workspaceId/leave
 export const leaveWorkspace = async (req: Request, res: Response) => {
     try {
         const workspaceId = parseInt(req.params["workspaceId"] as string);

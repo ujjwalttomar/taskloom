@@ -6,7 +6,6 @@ import { AppError } from "../utils/AppError";
 
 let client: OAuth2Client;
 
-// Lazy init — must not run at module load time (before dotenv sets env vars)
 function getOAuthClient() {
     if (!client) {
         client = new OAuth2Client(
@@ -25,7 +24,6 @@ export function buildGoogleAuthUrl(state: string): string {
         response_type: "code",
         scope: "email profile",
         state,
-        // Let people pick an account (needed when an invite was sent to a different address)
         prompt: "select_account",
     });
     return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
@@ -49,7 +47,6 @@ export async function handleGoogleLogin(code: string): Promise<AuthTokens> {
     if (!googleUser?.email || !googleUser?.name) {
         throw new AppError(400, "Google account missing required info");
     }
-    // Users are matched (and invites accepted) by email, so the email must be proven
     if (googleUser.email_verified !== true) {
         throw new AppError(403, "Google email address is not verified");
     }
@@ -80,7 +77,7 @@ export async function refreshAccessToken(refreshToken: string): Promise<string> 
     const storedToken = await tokenRepo.findRefreshToken(refreshToken);
     if (!storedToken) throw new AppError(401, "Refresh token expired or invalid");
     if (storedToken.expiresAt < new Date()) {
-        await tokenRepo.deleteRefreshToken(refreshToken); // otherwise expired rows pile up forever
+        await tokenRepo.deleteRefreshToken(refreshToken);
         throw new AppError(401, "Refresh token expired or invalid");
     }
     return signAccessToken(storedToken.userId);

@@ -18,14 +18,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        // api.auth.me() already refreshes an expired access token by itself
         api.auth.me()
             .then((data) => setUser(data.user))
             .catch(() => setUser(null))
             .finally(() => setLoading(false));
 
-        // The API client fires this when the refresh token is gone/expired mid-session;
-        // clearing the user makes ProtectedRoute send them to the login page.
         const onExpired = () => setUser(null);
         window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
         return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
@@ -35,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
             await api.auth.logout();
         } finally {
-            setUser(null); // log out locally even if the request failed
+            setUser(null);
         }
     };
 

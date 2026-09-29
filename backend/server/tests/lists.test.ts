@@ -1,19 +1,17 @@
 import { describe, it, expect } from "vitest";
 import { as, createBoardFixture, prisma } from "./helpers";
 
-/** An attacker with their own workspace + board, so they pass the board-admin checks there. */
 async function attackerWithOwnBoard(attacker: { id: number }) {
     const ws = (await as(attacker).post("/api/workspaces", { name: "Evil Corp" }).expect(201)).body.workspace;
     return (await as(attacker).post(`/api/workspaces/${ws.id}/boards`, { title: "Evil board" }).expect(201)).body.board;
 }
 
-describe("lists can only be changed through their own board (C3)", () => {
+describe("lists can only be changed through their own board", () => {
     it("rename / reorder / delete of another board's list through your own board → 404, list untouched", async () => {
         const { list, outsider } = await createBoardFixture();
         const evil = await attackerWithOwnBoard(outsider);
 
         await as(outsider).patch(`/api/boards/${evil.id}/lists/${list.id}`, { title: "pwned" }).expect(404);
-        // A valid body (a neighbour on the attacker's own board), so the request gets past validation
         const evilList = (await as(outsider).post(`/api/boards/${evil.id}/lists`, { title: "mine" }).expect(201)).body.list;
         await as(outsider).patch(`/api/boards/${evil.id}/lists/${list.id}/order`, { afterListId: evilList.id }).expect(404);
         await as(outsider).delete(`/api/boards/${evil.id}/lists/${list.id}`).expect(404);
@@ -36,7 +34,7 @@ describe("lists: roles and ordering", () => {
         await as(employee).patch(`/api/boards/${board.id}/lists/${list.id}`, { title: "Doing" }).expect(200);
         await as(employee).delete(`/api/boards/${board.id}/lists/${list.id}`).expect(403);
         await as(admin).delete(`/api/boards/${board.id}/lists/${list.id}`).expect(200);
-        expect(await prisma.card.count({ where: { listId: list.id } })).toBe(0); // cards go with it
+        expect(await prisma.card.count({ where: { listId: list.id } })).toBe(0);
     });
 
     it("new lists go at the end, and reorder moves one before another", async () => {

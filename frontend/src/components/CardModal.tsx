@@ -10,13 +10,9 @@ interface CardModalProps {
     onClose: () => void;
     onCardUpdated: (card: Card) => void;
     onCardDeleted: (cardId: number) => void;
-    /** Board members (already loaded by BoardPage) — used for the assignee chips */
     boardMembers: BoardMember[];
-    /** Admins can assign anyone and delete any comment; employees only themselves / their own */
     isBoardAdmin: boolean;
-    /** Tell the board when assignees change, so the avatars on the card update too */
     onAssigneesChanged: (cardId: number, assignedTo: AssignedCard[]) => void;
-    /** Live events from the board's WebSocket; returns an unsubscribe function */
     subscribeCardEvents?: (listener: (event: WsEvent) => void) => () => void;
 }
 
@@ -39,7 +35,6 @@ export function CardModal({ cardId, onClose, onCardUpdated, onCardDeleted, board
     const [assignLoading, setAssignLoading] = useState<number | null>(null);
     const [actionError, setActionError] = useState("");
 
-    /** Runs a modal action and shows its error inline (before: unhandled rejections, nothing shown) */
     const run = async (action: () => Promise<void>) => {
         setActionError("");
         try {
@@ -49,7 +44,6 @@ export function CardModal({ cardId, onClose, onCardUpdated, onCardDeleted, board
         }
     };
 
-    // Only the card is fetched — members come from the board (this used to refetch the whole board)
     useEffect(() => {
         api.cards.getOne(cardId)
             .then((data) => {
@@ -57,11 +51,10 @@ export function CardModal({ cardId, onClose, onCardUpdated, onCardDeleted, board
                 setTitleValue(data.card.title);
                 setDescValue(data.card.description || "");
             })
-            .catch((e) => setLoadError(e.message || "Couldn't load this card")) // was: spinner forever
+            .catch((e) => setLoadError(e.message || "Couldn't load this card"))
             .finally(() => setLoading(false));
     }, [cardId]);
 
-    // Keep the open card in sync with what other people do to it (comments, assignees, edits)
     useEffect(() => {
         if (!subscribeCardEvents) return;
         return subscribeCardEvents((event) => {
@@ -94,7 +87,7 @@ export function CardModal({ cardId, onClose, onCardUpdated, onCardDeleted, board
                     setCard((prev) => prev ? { ...prev, title: event.card.title, description: event.card.description } : prev);
                     break;
                 case "card_deleted":
-                    if (event.cardId === cardId) onClose(); // someone else deleted the card I'm looking at
+                    if (event.cardId === cardId) onClose();
                     break;
             }
         });
@@ -106,7 +99,6 @@ export function CardModal({ cardId, onClose, onCardUpdated, onCardDeleted, board
             return;
         }
         const data = await api.cards.update(cardId, { title: titleValue.trim() });
-        // Merge: the PATCH response has no comments/assignees/creator — replacing wiped them from the modal
         setCard((prev) => (prev ? { ...prev, ...data.card } : prev));
         onCardUpdated(data.card);
         setEditingTitle(false);
@@ -131,7 +123,7 @@ export function CardModal({ cardId, onClose, onCardUpdated, onCardDeleted, board
             } : prev);
             setNewComment("");
         });
-        setSubmittingComment(false); // always reset (was stuck on "Posting..." after an error)
+        setSubmittingComment(false);
     };
 
     const handleEditComment = (commentId: number) => run(async () => {
@@ -173,7 +165,7 @@ export function CardModal({ cardId, onClose, onCardUpdated, onCardDeleted, board
                 assignedTo = [...(card.assignedTo ?? []), data.assignment];
             }
             setCard((prev) => (prev ? { ...prev, assignedTo } : prev));
-            onAssigneesChanged(cardId, assignedTo); // so the avatars on the board card update too
+            onAssigneesChanged(cardId, assignedTo);
         } catch (e) {
             setActionError((e as Error).message || "Couldn't change the assignee");
         } finally {
@@ -276,7 +268,6 @@ export function CardModal({ cardId, onClose, onCardUpdated, onCardDeleted, board
                                         {boardMembers.map((m) => {
                                             const isAssigned = (card.assignedTo ?? []).some((a) => a.userId === m.memberId);
                                             const isLoading = assignLoading === m.memberId;
-                                            // Employees may only assign/unassign themselves (server rule)
                                             const canToggle = isBoardAdmin || m.memberId === user?.id;
                                             return (
                                                 <button
@@ -422,7 +413,6 @@ export function CardModal({ cardId, onClose, onCardUpdated, onCardDeleted, board
 interface CommentItemProps {
     comment: Comment;
     currentUserId: number;
-    /** Board admins can delete anyone's comment (editing stays creator-only) */
     canDeleteAny: boolean;
     editingId: number | null;
     editText: string;

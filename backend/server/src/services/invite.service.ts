@@ -9,27 +9,22 @@ export async function sendInvite(workspaceId: number, email: string, role: "ADMI
     const workspace = await repo.findWorkspace(workspaceId);
     if (!workspace) throw new AppError(404, "Workspace not found");
 
-    // Everyone joins by accepting an invite, existing Taskloom users included: nobody is
-    // added to a workspace without saying yes. (Existing users used to be added directly.)
     const existingUser = await userRepo.findUserByEmail(email);
     if (existingUser && await repo.findWorkspaceMember(workspaceId, existingUser.id)) {
         throw new AppError(409, "User is already a member");
     }
 
-    // A re-invite replaces the previous link
     await repo.deletePendingInvites(workspaceId, email);
 
     const token = crypto.randomBytes(32).toString("hex");
-    const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
+    const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
 
     await repo.createInvite({ token, workspaceId, email, role, expiresAt });
 
     const inviteUrl = `${process.env.FRONTEND_URL}/invite/${token}`;
     const html = buildInviteEmail(workspace.name, role, inviteUrl);
-    // Subject is plain text, but strip line breaks so a name can't inject extra lines
     const subject = `Invite to join ${workspace.name.replace(/[\r\n]+/g, " ")} on Taskloom`;
 
-    // Fire-and-forget — never block the response on email delivery
     sendEmail(email, subject, html)
         .catch((err) => console.error("Email send failed:", JSON.stringify(err?.message || err)));
 
@@ -62,7 +57,6 @@ export async function acceptInvite(token: string, userId: number) {
         throw new AppError(403, `This invite was sent to ${invite.email}. You're logged in as ${fullUser.email}.`);
     }
 
-    // Check if already a member
     const existing = await repo.findWorkspaceMember(invite.workspaceId, userId);
     if (existing) {
         await repo.markInviteAccepted(token);
@@ -73,11 +67,6 @@ export async function acceptInvite(token: string, userId: number) {
     return { workspaceId: invite.workspaceId, alreadyMember: false as const };
 }
 
-/**
- * Invite email HTML. The workspace name is chosen by any workspace admin, so it is
- * escaped — otherwise a name like `<a href="https://evil">Reset password</a>` would be
- * rendered as a real link in an email sent from Taskloom's address.
- */
 export function buildInviteEmail(workspaceName: string, role: string, inviteUrl: string): string {
     const name = escapeHtml(workspaceName);
     return `

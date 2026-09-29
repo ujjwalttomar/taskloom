@@ -1,9 +1,5 @@
 import { z } from "zod";
 
-// Shared field rules. Before these, titles had no maximum length (megabytes could be
-// stored and broadcast to every board member) and edit schemas accepted "" as a title.
-
-/** Trimmed, non-empty, bounded. Used for titles and names (create AND edit). */
 export const nameField = (label: string, max = 120) =>
     z.string()
         .trim()

@@ -4,7 +4,7 @@ import { publicUser } from "./select";
 export const findAllBoardsForUser = (workspaceId: number, userId: number, allBoards = false) =>
     prisma.board.findMany({
         where: allBoards ? { workspaceId } : { workspaceId, members: { some: { memberId: userId } } },
-        include: { members: { include: { user: publicUser } } }, // dashboard shows member avatars
+        include: { members: { include: { user: publicUser } } },
     });
 
 export const findBoardById = (boardId: number) =>
@@ -16,7 +16,7 @@ export const findBoardById = (boardId: number) =>
                 include: {
                     cards: {
                         orderBy: { order: "asc" },
-                        include: { assignedTo: { include: { user: publicUser } } }, // assignee avatars on cards
+                        include: { assignedTo: { include: { user: publicUser } } },
                     },
                 },
             },

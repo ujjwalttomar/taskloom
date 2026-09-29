@@ -2,10 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import { as, createUser, createBoardFixture, joinWorkspace, prisma } from "./helpers";
 import { publishBoardEvent } from "../src/redis";
 
-// Workspace admins reach every board in their workspace, implicitly (shared/db/access.ts):
-// no BoardMember row needed, and it follows their workspace role the moment it changes.
-
-/** The fixture plus "boss": a workspace ADMIN who was never added to the board. */
 async function withBoss() {
     const f = await createBoardFixture();
     const boss = await createUser("Boss");
@@ -36,7 +32,7 @@ describe("workspace admins and boards they never joined", () => {
         expect(await ids(boss)).toEqual([board.id, secret.id].sort());
         expect(await ids(employee)).toEqual([board.id]);
         expect((await as(boss).get(`/api/workspaces/${workspace.id}`).expect(200)).body.workspace.boards).toHaveLength(2);
-        await as(employee).get(`/api/boards/${secret.id}`).expect(403);   // employees still need to be added
+        await as(employee).get(`/api/boards/${secret.id}`).expect(403);
     });
 
     it("an admin of ANOTHER workspace gets nothing", async () => {
@@ -57,7 +53,6 @@ describe("access follows the workspace role immediately", () => {
         await as(admin).patch(`/api/workspaces/${workspace.id}/members/${employee.id}`, { role: "ADMIN" }).expect(200);
         expect((await as(employee).get(`/api/boards/${board.id}`)).body.board.myRole).toBe("ADMIN");
         await as(employee).patch(`/api/boards/${board.id}`, { title: "Promoted" }).expect(200);
-        // they're on the board: open pages are told to refetch their role
         expect(publishBoardEvent).toHaveBeenCalledWith(board.id, 0, expect.objectContaining({ type: "member_role_updated" }));
     });
 

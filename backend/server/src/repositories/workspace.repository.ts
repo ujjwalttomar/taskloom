@@ -7,7 +7,6 @@ export const findAllWorkspacesForUser = (userId: number) =>
         include: { members: { include: { user: publicUser } } },
     });
 
-/** Admins get every board; everyone else only the boards they're a member of. */
 export const findWorkspaceById = (workspaceId: number, userId: number, allBoards = false) =>
     prisma.workspace.findUnique({
         where: { id: workspaceId },
@@ -43,12 +42,6 @@ export const updateWorkspaceMemberRole = (workspaceId: number, memberId: number,
         data: { role },
     });
 
-/**
- * Removes a user from a workspace AND from every board / card assignment inside it,
- * in one transaction. Board access is checked only via BoardMember, so leaving those
- * rows behind would let a removed user keep using the boards.
- * Returns the ids of the boards they were removed from.
- */
 export const removeMemberFromWorkspace = (workspaceId: number, memberId: number) =>
     prisma.$transaction(async (tx) => {
         const boards = await tx.boardMember.findMany({
@@ -61,7 +54,6 @@ export const removeMemberFromWorkspace = (workspaceId: number, memberId: number)
         return boards.map((b) => b.boardId);
     });
 
-/** Every board in the workspace, with this user's explicit membership (if any). */
 export const findBoardsWithMembership = (workspaceId: number, memberId: number) =>
     prisma.board.findMany({
         where: { workspaceId },

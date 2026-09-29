@@ -7,7 +7,6 @@ function firstIssue(err: { issues: { message: string }[] }) {
     return err.issues[0]?.message ?? "Validation error";
 }
 
-// POST /api/workspaces/:workspaceId/invites
 export const sendInvite = async (req: Request, res: Response) => {
     try {
         const parsed = SendInviteSchema.safeParse({ body: req.body });
@@ -18,14 +17,12 @@ export const sendInvite = async (req: Request, res: Response) => {
         const memberRole = role === "ADMIN" ? "ADMIN" : "EMPLOYEE";
 
         const { inviteUrl } = await inviteService.sendInvite(workspaceId, email, memberRole);
-        // The link is returned too, so the admin can share it when email isn't set up
         return res.status(200).json({ message: "Invite sent", inviteUrl });
     } catch (error) {
         return handleError(res, error);
     }
 };
 
-// GET /api/invites/:token
 export const getInviteDetails = async (req: Request, res: Response) => {
     try {
         const details = await inviteService.getInviteDetails(req.params["token"] as string);
@@ -35,7 +32,6 @@ export const getInviteDetails = async (req: Request, res: Response) => {
     }
 };
 
-// POST /api/invites/:token/accept
 export const acceptInvite = async (req: Request, res: Response) => {
     try {
         const result = await inviteService.acceptInvite(req.params["token"] as string, req.userId!);

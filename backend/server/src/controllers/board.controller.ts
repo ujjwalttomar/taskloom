@@ -40,7 +40,6 @@ export const getSpecificBoard = async (req: Request, res: Response) => {
     try {
         const boardId = parseInt(req.params["boardId"] as string);
         const board = await boardService.getBoard(boardId);
-        // myRole: the caller's effective role. A workspace admin may not be in board.members at all
         return res.status(200).json({ board: { ...board, myRole: req.boardMembership!.role } });
     } catch (error) {
         return handleError(res, error);
