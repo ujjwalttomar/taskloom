@@ -88,11 +88,13 @@ wss.on("connection", (ws: AuthenticatedSocket) => {
 
 async function handleJoin(ws: AuthenticatedSocket, boardId: number) {
     const seq = ++ws.joinSeq;
-    let isMember = false;
+    let isMember: boolean;
     try {
         isMember = (await getBoardRole(boardId, ws.userId)) !== null;
     } catch (err) {
         console.error("[ws] membership check failed:", (err as Error).message);
+        if (ws.readyState === WebSocket.OPEN) ws.close(1011, "Try again");
+        return;
     }
     if (seq !== ws.joinSeq || ws.readyState !== WebSocket.OPEN) return;
 
