@@ -18,7 +18,7 @@ import {
     horizontalListSortingStrategy,
     arrayMove,
 } from "@dnd-kit/sortable";
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useWebSocket } from "../hooks/useWebSocket";
 import { List } from "../components/List";
@@ -91,13 +91,17 @@ export function BoardPage() {
         useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
     );
 
-    const loadBoard = useCallback(() => {
+    const loadBoard = useCallback((resync = false) => {
         return api.boards.getOne(boardId).then((data) => {
             setBoard(data.board);
             setLists(data.board.lists ?? []);
             setLoading(false);
-        }).catch(() => navigate("/dashboard"));
+        }).catch((e) => {
+            const lostAccess = e instanceof ApiError && [401, 403, 404].includes(e.status);
+            if (!resync || lostAccess) navigate("/dashboard");
+        });
     }, [boardId, navigate]);
+    const resyncBoard = useCallback(() => loadBoard(true), [loadBoard]);
 
     useEffect(() => {
         setLoading(true);
@@ -194,7 +198,7 @@ export function BoardPage() {
                 break;
             case "member_role_updated":
                 if (event.member.memberId === userIdRef.current) {
-                    loadBoard();
+                    resyncBoard();
                     break;
                 }
                 setBoard((prev) => prev ? {
@@ -204,7 +208,7 @@ export function BoardPage() {
                 break;
             case "member_removed":
                 if (event.memberId === userIdRef.current) {
-                    loadBoard();
+                    resyncBoard();
                     break;
                 }
                 setBoard((prev) => prev ? { ...prev, members: prev.members.filter((m) => m.memberId !== event.memberId) } : prev);
@@ -214,9 +218,9 @@ export function BoardPage() {
                 navigate("/dashboard");
                 break;
         }
-    }, [navigate, loadBoard]);
+    }, [navigate, resyncBoard]);
 
-    const wsStatus = useWebSocket(boardId, handleWsEvent, { onReconnect: loadBoard });
+    const wsStatus = useWebSocket(boardId, handleWsEvent, { onReconnect: resyncBoard });
 
     type DragData = { type?: "list" | "card"; listId?: number; cardId?: number } | undefined;
 
@@ -418,6 +422,7 @@ export function BoardPage() {
                 : prev
             );
             setLists((prev) => withoutAssignee(prev, memberId));
+            if (memberId === user?.id) resyncBoard();
         } catch (e: any) {
             alert(e.message || "Failed to remove member");
         } finally {
@@ -632,6 +637,7 @@ export function BoardPage() {
                                                                 bm.memberId === m.memberId ? { ...bm, role: newRole as "ADMIN" | "EMPLOYEE" } : bm
                                                             ),
                                                         } : prev);
+                                                        if (m.memberId === user?.id) resyncBoard();
                                                     } catch (e: any) { alert(e.message || "Failed"); }
                                                 }}
                                                 className="text-slate-600 hover:text-slate-300 text-xs transition-colors px-1 rounded"
@@ -794,7 +800,7 @@ export function BoardPage() {
             </div>
 
             {/* Card modal */}
-            {selectedCardId !== null && (
+            {selectedCardId !== null && lists.some((l) => l.cards.some((c) => c.id === selectedCardId)) && (
                 <CardModal
                     cardId={selectedCardId}
                     boardId={boardId}
