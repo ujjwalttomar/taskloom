@@ -68,7 +68,11 @@ export function DashboardPage() {
         let cancelled = false;
         setBoardsLoading(true);
         api.boards.getAll(selectedWorkspace.id)
-            .then((data) => { if (!cancelled) setBoards(data.boards); })
+            .then((data) => {
+                if (cancelled) return;
+                setBoards(data.boards);
+                setLoadError("");
+            })
             .catch((e) => { if (!cancelled) setLoadError(e.message || "Couldn't load boards"); })
             .finally(() => { if (!cancelled) setBoardsLoading(false); });
         return () => { cancelled = true; };

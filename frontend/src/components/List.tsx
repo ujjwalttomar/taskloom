@@ -109,6 +109,11 @@ export function List({ list, boardId, onCardCreated, onCardClick, onListDeleted,
         }
     };
 
+    const startRename = () => {
+        setTitleValue(list.title);
+        setEditingTitle(true);
+    };
+
     const handleRenameList = async () => {
         if (!titleValue.trim() || titleValue === list.title) {
             setTitleValue(list.title);
@@ -181,7 +186,7 @@ export function List({ list, boardId, onCardCreated, onCardClick, onListDeleted,
                     />
                 ) : (
                     <button
-                        onClick={() => setEditingTitle(true)}
+                        onClick={startRename}
                         className="flex-1 text-left text-white font-semibold text-sm hover:text-slate-300 transition-colors"
                     >
                         {list.title}
@@ -201,7 +206,7 @@ export function List({ list, boardId, onCardCreated, onCardClick, onListDeleted,
                     {menuOpen && (
                         <div className="absolute right-0 top-8 bg-elevated border border-border rounded-xl shadow-2xl py-1 z-10 w-40">
                             <button
-                                onClick={() => { setMenuOpen(false); setEditingTitle(true); }}
+                                onClick={() => { setMenuOpen(false); startRename(); }}
                                 className="w-full text-left px-3 py-2 text-slate-300 hover:text-white hover:bg-border/50 text-xs transition-colors"
                             >
                                 Rename list
