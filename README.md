@@ -89,7 +89,7 @@ The backend is split into layers: **route → middleware → controller → serv
 ## Running it locally
 
 ### 1. What you need
-- **Node 20+**
+- **Node 22+**
 - **PostgreSQL**. Docker is simplest: `docker run -d --name taskloom-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17`
 - **Redis** on `localhost:6379`, e.g. `docker run -d --name taskloom-redis -p 6379:6379 redis:7`
 - **A Google OAuth client** (see [Google sign-in](#google-sign-in))
@@ -141,7 +141,7 @@ cd frontend       && npm run dev     # App       → http://localhost:5173
 
 | Where | What | How to run |
 |---|---|---|
-| `backend/server/tests/` | **96 integration and unit tests** through the real Express app and a real Postgres database. They cover permissions, every role rule, the OAuth callback, refresh tokens, invites, card ordering and rate limits. | `cd backend/server && npm test` |
+| `backend/server/tests/` | **104 integration and unit tests** through the real Express app and a real Postgres database. They cover permissions, every role rule, the OAuth callback, refresh tokens, invites, card ordering and rate limits. | `cd backend/server && npm test` |
 | `frontend/src/api/client.test.ts` | **10 tests** for the API client: one shared token refresh, session expiry, error messages | `cd frontend && npm test` |
 
 The backend tests need their **own** database. Copy `backend/server/.env.test.example` to `.env.test` and point it at a local database whose name ends in `_test`. The test config refuses to run against anything else, so the tests can't touch Supabase or your dev data. The tables are created automatically, and nothing is ever deleted.
@@ -165,9 +165,11 @@ Redis, email and Google's code exchange are mocked. Everything else, including t
 | Edit a comment | its author |
 | Delete a comment | its author or a board admin |
 
-Two more rules:
-- The last admin of a workspace or board can't be demoted or removed.
-- Removing someone from a workspace (or them leaving) also removes them from all of its boards.
+A few more rules:
+- A workspace always keeps at least one admin: the last one can't be demoted, removed or leave.
+- The last board admin can't demote or remove themselves.
+- Removing someone from a workspace (or them leaving) also removes them from all of its boards. Removing someone from a board also removes their card assignments on it.
+- Deleting a workspace closes its boards for everyone who has one open.
 - **Workspace admins are board admins on every board in their workspace,** without being added to it. That access follows their workspace role, so a demotion takes it away immediately.
 
 ---
@@ -257,7 +259,7 @@ All endpoints except auth and invite details are under `/api` and require login 
 
 **Server → client:**
 - **Presence:** `board_presence`, `user_joined_board`, `user_left_board`
-- **Access refused:** `join_denied` (you aren't a member of that board)
+- **Access refused:** `join_denied` (you aren't a member of that board). If the membership check itself fails (database down), the server closes the socket with code `1011` and the client reconnects.
 - **Board changes:**
   - board: `board_edited`, `board_deleted`
   - lists: `list_created`, `list_edited`, `list_deleted`, `list_reordered`
@@ -267,6 +269,7 @@ All endpoints except auth and invite details are under `/api` and require login 
 
 **Connection handling:**
 - The server pings every 30 s and drops dead connections.
+- Plain `GET /health` on the WS server answers `200 {"status":"ok"}`, for health checks and uptime pings.
 - The client reconnects forever, backing off up to 30 s, and reloads the board after reconnecting.
 
 ---
@@ -278,8 +281,8 @@ The current setup is **Vercel** (frontend), **two Render web services** (API and
 | Service | Build | Start | Env |
 |---|---|---|---|
 | API (`backend/server`) | `cd ../shared/auth && npm install && cd ../db && npm install && npx prisma generate && cd ../../server && npm install` | `npm start` | everything in `server/.env.example`, with `NODE_ENV=production` |
-| WS (`backend/ws`) | `npm install && npm run build` | `npm start` | `JWT_SECRET`, `REDIS_URL`, `DATABASE_URL`, `FRONTEND_URL` |
-| Frontend | `npm run build` | static (`dist/`) | `VITE_API_URL`, `VITE_WS_URL` |
+| WS (`backend/ws`) | `npm install && npm run build` | `npm start` (health check path: `/health`) | `JWT_SECRET`, `REDIS_URL`, `DATABASE_URL`, `FRONTEND_URL` |
+| Frontend | `npm run build` | static (`dist/`) | `VITE_WS_URL` (leave `VITE_API_URL` unset so calls go through the Vercel proxy) |
 
 The API's build command deliberately avoids `npm run build`. That script ends with `tsc` (a type-check only, the code runs through `tsx`), and `typescript` is a devDependency, which `npm install` skips when `NODE_ENV=production`.
 
@@ -289,12 +292,14 @@ Things that break production if they're wrong:
 - **The two Render services** must share the same `JWT_SECRET` and `REDIS_URL`.
 - **`FRONTEND_URL`** must equal the Vercel origin exactly: no trailing slash, and preview URLs won't match.
 - **`VITE_*` variables** are baked in at build time, so redeploy the frontend after changing them. `VITE_WS_URL` must be `wss://`.
+- **The Vercel proxy:** `frontend/vercel.json` forwards `/api` and `/auth` to the Render API, so the auth cookies are first-party (needed for Safari, Firefox and Brave). For that, `GOOGLE_REDIRECT_URI` must be `https://<vercel-domain>/auth/google/callback`, in Render and in the Google console. If the Render URL changes, update `vercel.json`.
+- **`TRUST_PROXY_HOPS`** tells the API how many proxies sit in front of it, so rate limits are counted per real client IP: `1` for Render alone, `2` when requests come through the Vercel proxy.
 
 ---
 
 ## Known limitations
 
-- **Safari, Firefox and Brave** block the API's cookies when the frontend and API are on different sites (`vercel.app` vs `onrender.com`), which causes a login loop. The fix is to proxy `/api` and `/auth` through Vercel rewrites, so the cookies become first-party.
+- **Calling the Render API directly** (setting `VITE_API_URL` to it) brings back the cross-site cookie problem: Safari, Firefox and Brave block the cookies, which causes a login loop. Keep using the Vercel proxy.
 - **No committed migrations.** The schema is applied with `prisma db push`.
 - **Rate limits live in memory,** so they're per instance and reset on restart. Use a Redis store before running more than one API instance.
 - **Your own other tabs** don't receive live updates for changes you make, because the WS server skips the author by user, not by tab.
