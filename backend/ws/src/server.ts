@@ -19,7 +19,11 @@ const subscriber = new Redis(process.env.REDIS_URL ?? "redis://localhost:6379");
 subscriber.on("error", (err) => console.error("[redis] subscriber error:", err.message));
 const rooms = new Map<number, Set<AuthenticatedSocket>>();
 
-const server = http.createServer();
+const server = http.createServer((req, res) => {
+    const ok = req.method === "GET" && (req.url === "/" || req.url === "/health");
+    res.writeHead(ok ? 200 : 404, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(ok ? { status: "ok" } : { message: "Not found" }));
+});
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 });
 
 function reject(socket: import("stream").Duplex, status: string) {
